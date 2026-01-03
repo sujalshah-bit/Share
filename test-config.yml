@@ -1,0 +1,8 @@
+receiver:
+  peer_addr:
+    - address: "localhost:8080"
+      requested_resources: []
+      save_dir: "./downloads"
+    - address: "127.0.0.1:8081"
+      requested_resources: [1, 2, 3]
+      save_dir: "./downloads"
