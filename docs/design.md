@@ -136,5 +136,3 @@ Request deduplication on rapid config changes
 
 ### What will happen if sender rejects request to send file?
 - display it out. We can retry but that is not priority at the moment.
-
-

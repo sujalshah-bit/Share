@@ -86,11 +86,11 @@ func (r *ReceiverConfig) Validate() error {
 			return fmt.Errorf("receiver.peer_addr[%d].requested_resources cannot be empty", i)
 		}
 
-		for i := 0; i < peer.RequestedResources[i]; i++ {
-			if seenIDs[peer.RequestedResources[i]] {
-				return fmt.Errorf("duplicate resource id: %d", peer.RequestedResources[i])
+		for j := 0; j < len(peer.RequestedResources); j++ {
+			if seenIDs[peer.RequestedResources[j]] {
+				return fmt.Errorf("duplicate resource id: %v", peer.RequestedResources[j])
 			}
-			seenIDs[peer.RequestedResources[i]] = true
+			seenIDs[peer.RequestedResources[j]] = true
 		}
 	}
 
@@ -118,8 +118,8 @@ type Config struct {
 	Receiver *ReceiverConfig `yaml:"receiver,omitempty"`
 }
 
-func NewConfig(configPath *string) (*Config, *PrevConfig, error) {
-	if *configPath == "" {
+func NewConfig(configPath string) (*Config, *Config, error) {
+	if configPath == "" {
 		fmt.Print("config file path not specified\n")
 		os.Exit(1)
 	}
@@ -133,7 +133,7 @@ func NewConfig(configPath *string) (*Config, *PrevConfig, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	prevCfg := &PrevConfig{}
+	prevCfg := &Config{}
 	SetPrevConfig(cfg, prevCfg)
 
 	return cfg, prevCfg, nil
@@ -147,10 +147,21 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-func load(configPath *string) (*Config, error) {
-	data, err := os.ReadFile(*configPath)
-	fmt.Println(os.Getwd())
-	fmt.Println(*configPath)
+func (c *Config) RefreshConfig(configPath string) error {
+	data, err := os.ReadFile(configPath)
+
+	if err != nil {
+		return err
+	}
+
+	if err := yaml.Unmarshal(data, c); err != nil {
+		return err
+	}
+	return nil
+}
+
+func load(configPath string) (*Config, error) {
+	data, err := os.ReadFile(configPath)
 
 	if err != nil {
 		return nil, err
@@ -163,7 +174,12 @@ func load(configPath *string) (*Config, error) {
 	return cfg, nil
 }
 
-func FallbackToPrevConfig(cfg *Config, prev *PrevConfig) {
+func RollbackToPrevConfig(cfg *Config, prev *Config) {
 	cfg.Sender = prev.Sender
 	cfg.Receiver = prev.Receiver
+}
+
+func SetPrevConfig(cfg *Config, prevCfg *Config) {
+	prevCfg.Sender = cfg.Sender
+	prevCfg.Receiver = cfg.Receiver
 }

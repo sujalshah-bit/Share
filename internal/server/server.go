@@ -1,23 +1,19 @@
 package server
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net"
-	"os"
-	"os/signal"
-	"sync"
-	"syscall"
 	"time"
 
 	util "github.com/sujalshah-bit/share/pkg"
 )
 
 type Server struct {
-	Address string
-	ln      net.Listener
-	QuitCh  chan struct{}
-	wg      *sync.WaitGroup
+	addr string
+	ln   net.Listener
 }
 
 func NewServer() (*Server, error) {
@@ -25,130 +21,55 @@ func NewServer() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	tcpServer := &Server{
-		Address: addr,
-		QuitCh:  make(chan struct{}),
-		wg:      &sync.WaitGroup{},
-	}
-	return tcpServer, nil
+	return &Server{addr: addr}, nil
 }
 
-func (s *Server) Start() error {
-	ln, err := net.Listen("tcp", s.Address+":0")
-
+func (s *Server) Start(ctx context.Context) error {
+	ln, err := net.Listen("tcp", s.addr+":0")
 	if err != nil {
 		return err
 	}
 	s.ln = ln
+	defer ln.Close()
 
-	address := ln.Addr().(*net.TCPAddr)
-	fmt.Printf("Server started on: %s:%d\n", address.IP, address.Port)
-
-	s.wg.Add(1)
-	go s.acceptLoop()
-
-	<-s.QuitCh
-
-	// stop accepting connections
-	s.ln.Close()
-	done := make(chan struct{})
+	log.Println("Server started at", ln.Addr())
 
 	go func() {
-		s.wg.Wait()
-		close(done)
+		<-ctx.Done()
+		log.Println("Server shutting down")
+		ln.Close() // unblocks Accept()
 	}()
 
-	// wait for all go routines to stop gracefully
-	select {
-	case <-done:
-		fmt.Println("All connections closed gracefully")
-	case <-time.After(10 * time.Second):
-		fmt.Println("Shutdown timeout, forcing exit")
-	}
-	return nil
-}
-
-func (s *Server) acceptLoop() {
-	defer s.wg.Done()
 	for {
-		conn, err := s.ln.Accept()
-
+		conn, err := ln.Accept()
 		if err != nil {
-			select {
-			case <-s.QuitCh:
-				fmt.Println("Closing Accept loop")
-				return
-			default:
-				fmt.Printf("Error accepting connection: %v\n", err)
-				continue
+			if errors.Is(err, net.ErrClosed) {
+				return nil // graceful shutdown
 			}
+			return err
 		}
 
-		s.wg.Add(1)
-		go s.readLoop(conn)
+		go s.handleConn(ctx, conn)
 	}
 }
-
-func (s *Server) readLoop(conn net.Conn) {
-	defer s.wg.Done()
+func (s *Server) handleConn(ctx context.Context, conn net.Conn) {
 	defer conn.Close()
+
 	buf := make([]byte, 2048)
-
 	for {
-		// Set read deadline to allow checking for shutdown
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-
-		n, err := conn.Read(buf)
-		if err != nil {
-			select {
-			case <-s.QuitCh:
-				fmt.Printf("Connection %s closed due to shutdown\n", conn.RemoteAddr())
-				return
-			default:
-				if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
-					// Timeout, continue to check for shutdown
+		select {
+		case <-ctx.Done():
+			return
+		default:
+			conn.SetReadDeadline(time.Now().Add(time.Second))
+			n, err := conn.Read(buf)
+			if err != nil {
+				if ne, ok := err.(net.Error); ok && ne.Timeout() {
 					continue
 				}
-				fmt.Printf("Error reading from %s: %v\n", conn.RemoteAddr(), err)
 				return
 			}
-		}
-
-		// do the job
-		fmt.Printf("Data from %s: %q\n", conn.RemoteAddr(), buf[:n])
-	}
-}
-
-func (s *Server) Shutdown() {
-	close(s.QuitCh)
-}
-
-func InitServer() {
-	sigCh := make(chan os.Signal, 1)
-	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
-
-	tcpServer, err := NewServer()
-
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	errCh := make(chan error)
-	go func() {
-		errCh <- tcpServer.Start()
-	}()
-
-	select {
-	case <-sigCh:
-		fmt.Print("Closing the server... \n")
-		tcpServer.Shutdown()
-		if err := <-errCh; err != nil {
-			log.Fatal(err)
-		}
-	case err := <-errCh:
-		if err != nil {
-			log.Fatal(err)
+			fmt.Println("Data:", string(buf[:n]))
 		}
 	}
-	fmt.Print("Server Stopped!")
 }
