@@ -136,3 +136,7 @@ Request deduplication on rapid config changes
 
 ### What will happen if sender rejects request to send file?
 - display it out. We can retry but that is not priority at the moment.
+
+
+### Some facts
+- id will be unique it can't be same and if you change only the id field the id it will consider as added or removed event not modified event.

@@ -2,26 +2,20 @@ package controller
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"path/filepath"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/sujalshah-bit/share/internal/cli"
-	"github.com/sujalshah-bit/share/internal/config"
 )
 
 type Controller struct {
-	cfg            *config.Config
-	Prevcfg        *config.Config
 	ConfigFilePath *cli.ConfigFilePath
 }
 
-func NewController(cfg, Prevcfg *config.Config, ConfigFilePath *cli.ConfigFilePath) *Controller {
+func NewController(ConfigFilePath *cli.ConfigFilePath) *Controller {
 	return &Controller{
-		cfg:            cfg,
-		Prevcfg:        Prevcfg,
 		ConfigFilePath: ConfigFilePath,
 	}
 }
@@ -49,7 +43,7 @@ func (c *Controller) Watch(ctx context.Context, notify chan<- struct{}) error {
 		case event := <-watcher.Events:
 			if filepath.Base(event.Name) == c.ConfigFilePath.FileName {
 				debounce.Reset(100 * time.Millisecond)
-				fmt.Print("File changed\n")
+				// fmt.Print("File changed\n")
 			}
 
 		case <-debounce.C:

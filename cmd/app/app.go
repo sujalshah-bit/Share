@@ -20,7 +20,7 @@ func InitApp(ctx context.Context, cfg, prevCfg *config.Config, ConfigFilePath *c
 	if err != nil {
 		log.Fatal(err)
 	}
-	ctrl := controller.NewController(cfg, prevCfg, ConfigFilePath)
+	ctrl := controller.NewController(ConfigFilePath)
 	schd := scheduler.NewScheduler(cfg, prevCfg, ConfigFilePath)
 
 	g.Go(func() error {

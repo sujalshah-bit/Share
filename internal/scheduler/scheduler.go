@@ -2,16 +2,19 @@ package scheduler
 
 import (
 	"context"
+	"fmt"
 	"log"
 
 	"github.com/sujalshah-bit/share/internal/cli"
 	"github.com/sujalshah-bit/share/internal/config"
+	diff "github.com/sujalshah-bit/share/internal/diff"
 )
 
 type Scheduler struct {
 	cfg            *config.Config
 	Prevcfg        *config.Config
 	ConfigFilePath *cli.ConfigFilePath
+	ctx            *diff.TraversalContext
 }
 
 func NewScheduler(cfg, Prevcfg *config.Config, ConfigFilePath *cli.ConfigFilePath) *Scheduler {
@@ -19,6 +22,7 @@ func NewScheduler(cfg, Prevcfg *config.Config, ConfigFilePath *cli.ConfigFilePat
 		cfg:            cfg,
 		Prevcfg:        Prevcfg,
 		ConfigFilePath: ConfigFilePath,
+		ctx:            diff.NewTraversalContext(),
 	}
 }
 
@@ -31,7 +35,7 @@ func (s *Scheduler) Run(ctx context.Context, notify <-chan struct{}) error {
 			return nil
 
 		case <-notify:
-			log.Println("Received the event Scheduler")
+			// log.Println("Received the event Scheduler")
 			if err := s.cfg.RefreshConfig(s.ConfigFilePath.Path); err != nil {
 				return err
 			}
@@ -39,18 +43,26 @@ func (s *Scheduler) Run(ctx context.Context, notify <-chan struct{}) error {
 				if err := s.cfg.Sender.Validate(); err != nil {
 					log.Println("Rollback due to invalid in sender config", err)
 					s.rollback()
+					continue
 				}
 			}
 			if s.cfg.Receiver != nil {
 				if err := s.cfg.Receiver.Validate(); err != nil {
 					log.Println("Rollback due to invalid in receiver config", err)
 					s.rollback()
+					continue
 				}
 			}
+
+			change := s.ctx.DetectChanges(s.Prevcfg, s.cfg)
+			for _, v := range change {
+				fmt.Println(v)
+			}
+			s.Prevcfg = config.SetPrevConfig(s.cfg)
 		}
 	}
 }
 
 func (s *Scheduler) rollback() {
-	config.RollbackToPrevConfig(s.cfg, s.Prevcfg)
+	s.cfg = config.RollbackToPrevConfig(s.Prevcfg)
 }
