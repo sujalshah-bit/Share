@@ -33,7 +33,7 @@ type Change[T string | int] struct {
 // ChangeDetail represents a detailed change with context
 type ChangeDetail struct {
 	Path  string
-	Value interface{} //TODO change this to Specific type.
+	Value interface{} //TODO change this to Specific(Change) type.
 	Type  ChangeType
 }
 
@@ -235,9 +235,10 @@ func (ctx *TraversalContext) equalPeerAddrs(a, b []config.PeerAddr) bool {
 		if old.SaveDir != curr.SaveDir {
 			ctx.recordChange(
 				Change[string]{
-					ChangeKey:   config.FieldSaveDir,
-					PrimaryKey:  curr.Addr,
-					StringValue: &curr.SaveDir,
+					ChangeKey:      config.FieldSaveDir,
+					PrimaryKey:     curr.Addr,
+					StringValue:    &curr.SaveDir,
+					PeerAddrValues: []config.PeerAddr{curr},
 				},
 				Modified)
 			isEqual = false

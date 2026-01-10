@@ -66,7 +66,8 @@ func NewConfig(configPath string) (*Config, *Config, error) {
 		return nil, nil, err
 	}
 
-	prevCfg := SetPrevConfig(cfg)
+	// prevCfg := SetPrevConfig(cfg)
+	prevCfg := &Config{}
 
 	return cfg, prevCfg, nil
 }
@@ -75,6 +76,18 @@ func (c *Config) Validate() error {
 	// Config will be checked at runtime based on type.
 	if c.Sender == nil && c.Receiver == nil {
 		return fmt.Errorf("Peer needs at least one field to start ['Sender','Receiver']")
+	}
+	if c.Sender != nil {
+		err := c.Sender.Validate()
+		if err != nil {
+			return err
+		}
+	}
+	if c.Receiver != nil {
+		err := c.Receiver.Validate()
+		if err != nil {
+			return err
+		}
 	}
 	return nil
 }

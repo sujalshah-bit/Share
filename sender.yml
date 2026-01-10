@@ -1,0 +1,8 @@
+sender:
+  paths:
+    files:
+      - id: 1
+        path: "./test/test.txt"
+    folders:
+      - id: 2
+        path: "./test/something"
