@@ -1,2 +1,4 @@
 .vscode*
 /internal/config/test-config/
+.DS_Store
+testAssets

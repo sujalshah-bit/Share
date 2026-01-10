@@ -5,4 +5,4 @@ sender:
         path: "./test/test.txt"
     folders:
       - id: 2
-        path: "./test/something"
+        path: "./test2"

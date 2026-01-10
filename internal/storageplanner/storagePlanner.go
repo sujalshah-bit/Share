@@ -7,10 +7,10 @@ import (
 )
 
 type StoragePlanner struct {
-	disk disk.DiskInfo
+	disk disk.Disk
 }
 
-func NewStoragePlanner(disk disk.DiskInfo) *StoragePlanner {
+func NewStoragePlanner(disk disk.Disk) *StoragePlanner {
 	return &StoragePlanner{disk: disk}
 }
 
@@ -19,7 +19,8 @@ func (p *StoragePlanner) Decide(
 	meta resourcemanager.AggregateMetadata,
 ) (protocol.ResourceAcceptance, error) {
 
-	free, err := p.disk.FreeBytes(dir)
+	// free, err := p.disk.FreeBytes(dir)
+	stats, err := p.disk.Stat(dir)
 	if err != nil {
 		return protocol.ResourceAcceptance{}, err
 	}
@@ -28,7 +29,7 @@ func (p *StoragePlanner) Decide(
 	var accepted protocol.ResourceAcceptance
 
 	for _, f := range meta.Files {
-		if used+f.Size > free {
+		if used+f.Size > int64(stats.Free) {
 			continue
 		}
 		used += f.Size
@@ -36,7 +37,7 @@ func (p *StoragePlanner) Decide(
 	}
 
 	for _, d := range meta.Folder {
-		if used+d.Size > free {
+		if used+d.Size > int64(stats.Free) {
 			continue
 		}
 		used += d.Size

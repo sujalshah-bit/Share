@@ -74,7 +74,7 @@ func (f *TCPFetcher) Fetch(ctx context.Context, c config.PeerAddr) error {
 	fmt.Println("[fetch] response payload decoded")
 	fmt.Println("[fetch] received metadata:", metadata)
 
-	planner := storageplanner.NewStoragePlanner(disk.OSdisk{})
+	planner := storageplanner.NewStoragePlanner(disk.NewDisk())
 	fmt.Println("[fetch] storage planner initialized")
 
 	decesion, err := planner.Decide(c.SaveDir, metadata)
